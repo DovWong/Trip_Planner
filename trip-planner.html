@@ -853,6 +853,49 @@
   .exp-total .et-jpy{font-size:12.5px;color:var(--ink-soft);font-weight:700;display:block;text-align:right;margin-top:2px}
   .exp-empty{color:var(--ink-soft);font-size:13.5px;padding:8px 2px}
 
+  /* v6.7 members + hotel per-person */
+  .mem-bar{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+  .mem-chip{display:inline-flex;align-items:center;gap:4px;border:2px solid var(--line);background:#fff;border-radius:14px;
+    padding:4px 10px;font-family:inherit;font-size:13px;font-weight:700;color:var(--ink);cursor:pointer}
+  .mem-chip.me{border-color:var(--pink);color:var(--accent)}
+  .mem-chip .mx{border:none;background:transparent;color:var(--ink-soft);cursor:pointer;font-size:12px;padding:0 2px;font-weight:800}
+  .mem-chip .mx:hover{color:var(--red-b)}
+  .mem-add{display:inline-flex;gap:5px;align-items:center}
+  .mem-add input{width:110px;border:2px solid var(--line);border-radius:12px;padding:5px 9px;font-family:inherit;font-size:13px;background:#fff}
+  .mem-add input:focus{outline:none;border-color:var(--pink)}
+  .mem-add button{border:2px solid var(--line);background:#fff;color:var(--lav-d);border-radius:12px;padding:5px 10px;
+    font-family:inherit;font-weight:800;font-size:13px;cursor:pointer}
+  .mem-add button:hover{background:var(--lav);color:#fff;border-color:var(--lav)}
+  .lodge-ppl{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+  .lodge-sel{border:2px solid var(--line);background:#fff;color:var(--ink-soft);border-radius:12px;padding:2px 9px;
+    font-family:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
+  .lodge-sel.on{background:var(--lav);border-color:var(--lav);color:#fff}
+  .lodge-warn{color:#d98b00;font-size:15px;cursor:help}
+  .lodge-pp{display:block;width:100%}
+  .lodge-pp .pp-row{display:flex;justify-content:space-between;gap:10px;padding:3px 0;font-size:14px}
+  .lodge-pp .pp-row b{color:var(--lav-d)}
+  .lodge-pp .pp-row.me b{color:var(--pink-d)}
+  .lodge-pp .pp-row.un{color:var(--ink-soft);font-size:12.5px}
+  .lodge-pp .pp-title{font-family:var(--f-display);font-weight:900;color:var(--accent);font-size:15px;margin-bottom:4px}
+
+  /* v6.7 date picker / add-day / hotel dialog */
+  .nt-day.trip{background:var(--lav);color:#fff}
+  .nt-day.src{background:var(--pink-d);color:#fff}
+  .nt-day.trip:hover,.nt-day.src:hover{color:#fff}
+  .hm-ref{background:var(--accent-soft);border-radius:14px;padding:10px 12px;margin-bottom:12px;font-size:13px}
+  .hm-ref .r{display:flex;justify-content:space-between;gap:8px;padding:2px 0}
+  .hm-seg{border:2px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:10px}
+  .hm-seg .t{font-weight:800;color:var(--accent);margin-bottom:6px}
+  .hm-seg label{display:flex;align-items:center;gap:6px;font-size:13.5px;margin:4px 0;cursor:pointer}
+  .hm-seg .fee{display:flex;align-items:center;gap:6px;margin-top:6px}
+  .hm-note{font-size:12.5px;color:var(--ink-soft);margin:-6px 0 12px}
+  .addday-opts{display:flex;flex-direction:column;gap:8px}
+  .day-copy{border:2px solid var(--line);background:#fff;color:var(--lav-d);font-family:inherit;font-weight:800;
+    font-size:13px;height:28px;border-radius:12px;padding:0 8px;cursor:pointer;flex:0 0 auto;white-space:nowrap}
+  .day-copy:hover{background:var(--mint-d);color:#fff;border-color:var(--mint-d)}
+  #view-itin.browse .day-copy{display:none}
+  @media(max-width:640px){ .day-copy .cp-t{display:none} }
+
   @media(max-width:640px){
     .row,.row.c4{grid-template-columns:18px 70px 1fr}
     .row .cell.col-note{grid-column:2/-1;border-right:none;border-top:1px solid var(--line-soft)}
@@ -1041,7 +1084,7 @@
 <div class="wrap">
   <header>
     <h1>行程<span class="en">TRIP PLANNER</span></h1>
-    <span class="ver" id="verBadge">v6.6</span>
+    <span class="ver" id="verBadge">v6.7</span>
   </header>
 
   <!-- ===== LIBRARY (overview) ===== -->
@@ -1243,7 +1286,12 @@
       <datalist id="curSyms"><option value="¥"><option value="US$"><option value="€"><option value="₩"><option value="฿"><option value="₫"><option value="£"><option value="RM"><option value="₱"><option value="NT$"></datalist>
 
       <div class="exp-section">
-        <div class="exp-h">🏨 住宿<span class="exp-h-sub">酒店與晚數依「行程」頁自動帶入</span></div>
+        <div class="exp-h">👥 成員<span class="exp-h-sub">撳名改名 · 「自己」不能刪</span></div>
+        <div class="mem-bar" id="memBar"></div>
+      </div>
+
+      <div class="exp-section">
+        <div class="exp-h">🏨 住宿<span class="exp-h-sub">連續同名酒店先合併計晚數</span></div>
         <div id="lodgeTable"></div>
       </div>
 
@@ -1296,6 +1344,48 @@
   </div>
 </div>
 
+<!-- v6.7 single-date picker (copy day / add day) -->
+<div class="nt-backdrop" id="dpkBackdrop" style="display:none">
+  <div class="nt-card" role="dialog" aria-modal="true">
+    <button class="nt-x" id="dpkClose" title="關閉">✕</button>
+    <h3 class="nt-title" id="dpkTitle">揀日期</h3>
+    <p class="hm-note" id="dpkNote"></p>
+    <div class="nt-cal">
+      <div class="nt-cal-head">
+        <button class="nt-nav" id="dpkPrev" title="上個月">‹</button>
+        <div class="nt-cal-title" id="dpkMonth"></div>
+        <button class="nt-nav" id="dpkNext" title="下個月">›</button>
+      </div>
+      <div class="nt-week"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>
+      <div class="nt-grid" id="dpkGrid"></div>
+    </div>
+  </div>
+</div>
+
+<!-- v6.7 add-day choice -->
+<div class="nt-backdrop" id="adBackdrop" style="display:none">
+  <div class="nt-card" role="dialog" aria-modal="true" style="max-width:320px">
+    <button class="nt-x" id="adClose" title="關閉">✕</button>
+    <h3 class="nt-title">新增一天</h3>
+    <div class="addday-opts">
+      <button class="nt-btn" id="adNext">下一天</button>
+      <button class="nt-btn ghost" id="adPick" style="flex:auto">📅 喺日曆揀日子</button>
+    </div>
+  </div>
+</div>
+
+<!-- v6.7 hotel merge / split dialog (filled by JS) -->
+<div class="nt-backdrop" id="hmBackdrop" style="display:none">
+  <div class="nt-card" role="dialog" aria-modal="true">
+    <h3 class="nt-title" id="hmTitle">住宿消費要點改？</h3>
+    <div id="hmBody"></div>
+    <div class="nt-actions">
+      <button class="nt-btn ghost" id="hmCancel">取消改名</button>
+      <button class="nt-btn" id="hmOk">確定</button>
+    </div>
+  </div>
+</div>
+
 <datalist id="linkPresets"></datalist>
 
 <!-- souvenir popover (from itinerary note cell) -->
@@ -1309,7 +1399,7 @@
 
 <script>
 /* ============ version ============ */
-const APP_VERSION = "6.6";
+const APP_VERSION = "6.7";
 const STORE_KEY = "tripPlannerTrips";
 document.getElementById('verBadge').textContent = 'v'+APP_VERSION;
 
@@ -1392,6 +1482,23 @@ function migrate(d){
   if(typeof d.expense.rate!=='number') d.expense.rate=0.052;
   if(typeof d.expense.sym!=='string'||!d.expense.sym.trim()) d.expense.sym='¥';
   if(!Array.isArray(d.expense.rows)) d.expense.rows=[];
+  if(!Array.isArray(d.expense.members)||!d.expense.members.some(m=>m&&m.id==='me')){
+    const rest=Array.isArray(d.expense.members)?d.expense.members.filter(m=>m&&m.id&&m.id!=='me'):[];
+    d.expense.members=[{id:'me',name:'自己'},...rest];
+  }
+  // v6.7: lodging fees move from "per hotel name" to "per stay" (stored on the stay's first day)
+  if(!d.expense._lodgeV2){
+    const old=(d.expense.lodge&&typeof d.expense.lodge==='object')?d.expense.lodge:{};
+    const used=new Set();
+    lodgeSegmentsOf(d.days||[]).forEach(s=>{
+      const head=d.days[s.start];
+      if(head.lodge) return;
+      const m=old[s.hotel];
+      if(m && !used.has(s.hotel)){ used.add(s.hotel);
+        head.lodge={fee:m.fee||'',cur:m.cur||CUR_JPY,people:Math.max(1,+m.people||1),sel:['me']}; }
+    });
+    delete d.expense.lodge; d.expense._lodgeV2=true;
+  }
   if(Array.isArray(d.buy)) d.buy.forEach(b=>{
     if(!Array.isArray(b.imgs)) b.imgs = b.img ? [b.img] : [];
     delete b.img;
@@ -1505,6 +1612,8 @@ function daySwapClick(di){
   if(!a||!b){ swapFrom=null; render(); return; }
   [a.hotel,b.hotel]=[b.hotel,a.hotel];
   [a.rows,b.rows]=[b.rows,a.rows];
+  [a.lodge,b.lodge]=[b.lodge,a.lodge]; if(a.lodge===undefined) delete a.lodge; if(b.lodge===undefined) delete b.lodge;
+  normalizeLodge();
   swapFlash=[swapFrom,di]; swapFrom=null;
   render(); renderMeals(); markDirty();
 }
@@ -1557,14 +1666,24 @@ function render(){
     } else {
       const hotelWrap=document.createElement('div'); hotelWrap.className='hotel-wrap';
       const hotel=inp('hotel',day.hotel,'🏨 今晚住宿…',v=>{day.hotel=v; hmap.disabled=!v.trim();});
+      // v6.7: remember the name before editing; check merge/split of stays only when the edit is committed
+      let hotelOld=null;
+      hotel.addEventListener('focus',()=>{ if(hotelOld===null) hotelOld=day.hotel||''; });
+      hotel.addEventListener('change',()=>{ const o=hotelOld===null?(day.hotel||''):hotelOld; hotelOld=null; hotelCommit(di,o,hotel.value); });
+      hotel.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); hotel.blur(); } });
       const hmap=document.createElement('button'); hmap.className='mapicon hotelmap'; hmap.title='在 Google Maps 搜尋住宿';
       hmap.innerHTML='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 6-9 12-9 12s-9-6-9-12a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>';
       hmap.disabled=!(day.hotel&&day.hotel.trim());
       hmap.onclick=()=>{ const q=(day.hotel||'').trim(); if(q) window.open('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q),'_blank'); };
       hotelWrap.append(hotel,hmap);
       const del=document.createElement('button'); del.className='day-x'; del.textContent='✕'; del.title='刪除這天';
-      del.onclick=()=>{ if(confirm('刪除 Day '+(di+1)+'？')){ swapFrom=null; state.days.splice(di,1); if(!state.days.length)state.days.push(blankDay()); render(); renderMeals(); } };
-      head.append(hotelWrap,sw,del);
+      del.onclick=()=>{ if(confirm('刪除 Day '+(di+1)+'？')){ swapFrom=null;
+        // keep the stay's fee if we delete its first night and the stay continues next day
+        const nx=state.days[di+1]; if(day.lodge && nx && !nx.lodge && (nx.hotel||'').trim() && (nx.hotel||'').trim()===(day.hotel||'').trim()) nx.lodge=day.lodge;
+        state.days.splice(di,1); if(!state.days.length)state.days.push(blankDay()); normalizeLodge(); render(); renderMeals(); } };
+      const cp=document.createElement('button'); cp.className='day-copy'; cp.innerHTML='⧉<span class="cp-t"> 複製</span>'; cp.title='複製成日（酒店 + 行程）去另一日';
+      cp.onclick=()=>copyDay(di);
+      head.append(hotelWrap,cp,sw,del);
     }
     d.appendChild(head);
 
@@ -2640,13 +2759,35 @@ function fmtHKD(n){ return 'HK$ '+ (Math.round(n*100)/100).toLocaleString('en-US
 function fmtForeign(n){ return foreignSym()+' '+ (Math.round(n*100)/100).toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:2}); }
 function fmtJPY(n){ return fmtForeign(n); } // kept name for callers
 
-// derive lodging rows from itinerary: distinct hotel name -> nights (count of days with that hotel)
-function lodgingFromItinerary(){
-  const map=new Map();
-  (state.days||[]).forEach(d=>{ const h=(d.hotel||'').trim(); if(!h) return; map.set(h,(map.get(h)||0)+1); });
-  return Array.from(map,([hotel,nights])=>({hotel,nights}));
+// v6.7: a "stay" = run of ADJACENT days with the same hotel name. Same name on non-adjacent days = separate stays.
+// Fee data lives on the stay's first day: day.lodge = {fee,cur,people,sel:[memberId]}
+function lodgeSegmentsOf(days){
+  const segs=[]; let cur=null;
+  (days||[]).forEach((d,i)=>{ const h=(d.hotel||'').trim();
+    if(h && cur && cur.hotel===h && cur.end===i-1){ cur.end=i; cur.nights++; return; }
+    cur = h ? {hotel:h,start:i,end:i,nights:1} : null; if(cur) segs.push(cur); });
+  return segs;
 }
-function lodgeMeta(){ if(!state.expense.lodge||typeof state.expense.lodge!=='object') state.expense.lodge={}; return state.expense.lodge; }
+function lodgingFromItinerary(){ return lodgeSegmentsOf(state.days); }
+function blankLodge(){ return {fee:'',cur:CUR_JPY,people:1,sel:['me']}; }
+function expMembers(){ if(!Array.isArray(state.expense.members)||!state.expense.members.length) state.expense.members=[{id:'me',name:'自己'}]; return state.expense.members; }
+// keep each stay's data on its first day; pull it from a later day of the stay if the head has none
+function normalizeLodge(){
+  lodgeSegmentsOf(state.days).forEach(s=>{
+    const head=state.days[s.start];
+    for(let k=s.start+1;k<=s.end;k++){ const d=state.days[k];
+      if(d.lodge){ if(!head.lodge) head.lodge=d.lodge; delete d.lodge; } }
+    if(!head.lodge) head.lodge=blankLodge();
+    const L=head.lodge; if(!Array.isArray(L.sel)) L.sel=['me']; L.people=Math.max(1,+L.people||1);
+    const ids=new Set(expMembers().map(m=>m.id)); L.sel=L.sel.filter(id=>ids.has(id));
+  });
+}
+function lodgeFeeHKD(L,rate){ return toHKD(L&&L.fee,L&&L.cur,rate); }
+// when people == number of members → everyone is ticked automatically
+function lodgeAutoSel(L){ const mem=expMembers(); if((+L.people||1)===mem.length) L.sel=mem.map(m=>m.id); }
+function stayLabel(s){ const a=state.days[s.start], b=state.days[s.end];
+  const ds = a&&a.date ? (fmtDate(a.date)+(s.nights>1&&b&&b.date?' – '+fmtDate(b.date):'')) : ('Day '+(s.start+1)+(s.nights>1?' – Day '+(s.end+1):''));
+  return ds; }
 
 function curToggle(cur,onChange){
   const w=document.createElement('span'); w.className='cur-toggle';
@@ -2673,7 +2814,7 @@ let expRecalc=[];
 function recalcExpense(){ const rate=state.expense.rate||0; let grand=0;
   expRecalc.forEach(fn=>{ const v=fn(rate); if(typeof v==='number') grand+=v; });
   const g=document.getElementById('expGrand');
-  if(g) g.innerHTML='<span class="et-lab">全程總計</span><span><span class="et-val">'+fmtHKD(grand)+'</span></span>';
+  if(g) g.innerHTML='<span class="et-lab">全程總計（本人）</span><span><span class="et-val">'+fmtHKD(grand)+'</span></span>';
 }
 
 function renderExpense(){
@@ -2688,22 +2829,26 @@ function renderExpense(){
   let grandHKD=0;
 
   // ---------- LODGING ----------
+  renderMembers();
+  normalizeLodge();
   const lodgeBox=document.getElementById('lodgeTable'); lodgeBox.innerHTML='';
-  const meta=lodgeMeta();
   const lodges=lodgingFromItinerary();
-  let lodgeSumHKD=0;
+  const members=expMembers();
+  let perMem={}, unassigned=0;
   if(!lodges.length){
     const e=document.createElement('div'); e.className='exp-empty';
     e.textContent='「行程」頁未填住宿。每天第一行填酒店名，這裡就會自動列出並計晚數。';
     lodgeBox.appendChild(e);
   }
   const lodgeSubEl=document.createElement('div');
-  lodges.forEach(({hotel,nights})=>{
-    if(!meta[hotel]) meta[hotel]={fee:'',cur:CUR_JPY,people:1};
-    const m=meta[hotel];
+  lodges.forEach(seg=>{
+    const {hotel,nights}=seg;
+    const m=state.days[seg.start].lodge;
     const card=document.createElement('div'); card.className='exp-card';
     const line=document.createElement('div'); line.className='exp-line';
-    const nm=document.createElement('div'); nm.className='exp-name ro'; nm.textContent=hotel+'　'+nights+' 晚';
+    const nm=document.createElement('div'); nm.className='exp-name ro';
+    nm.innerHTML=''; nm.append(hotel+'　'+nights+' 晚');
+    const when=document.createElement('div'); when.style.cssText='font-size:11.5px;color:var(--ink-soft);font-weight:600'; when.textContent=stayLabel(seg); nm.appendChild(when);
     const tog=curToggle(m.cur,v=>{ m.cur=v; markDirty(); renderExpense(); });
     const fee=numInput(m.fee,'住宿費',v=>{ m.fee=v; markDirty(); });
     const hkd=document.createElement('div'); hkd.className='exp-hkd';
@@ -2711,29 +2856,51 @@ function renderExpense(){
     line.append(nm,tog,fee,hkd,spacer);
     card.appendChild(line);
     const pair=document.createElement('div'); pair.className='exp-sub';
-    const pWrap=document.createElement('span'); pWrap.innerHTML='人數：';
+    const pWrap=document.createElement('span'); pWrap.className='lodge-ppl'; pWrap.append('人數：');
     const people=document.createElement('input'); people.type='text'; people.inputMode='numeric';
     people.style.cssText='width:52px;border:2px solid var(--line);border-radius:10px;padding:3px 7px;font-family:inherit;text-align:center;background:#fff';
     people.value=m.people||1;
-    people.oninput=()=>{ const n=parseInt(people.value.replace(/[^\d]/g,''))||1; m.people=Math.max(1,n); markDirty(); recalcExpense(); };
-    pWrap.appendChild(people);
+    const warn=document.createElement('span'); warn.className='lodge-warn'; warn.textContent='⚠️';
+    const chips=[];
+    const syncSel=()=>{ chips.forEach(([c,id])=>c.classList.toggle('on',m.sel.includes(id)));
+      const bad=m.sel.length!==(+m.people||1);
+      warn.style.display=bad?'':'none';
+      warn.title='已揀 '+m.sel.length+' 個成員，但人數係 '+(+m.people||1)+(m.sel.length<(+m.people||1)&&members.length<(+m.people||1)?'（成員唔夠，可以喺上面加成員）':''); };
+    people.oninput=()=>{ const n=parseInt(people.value.replace(/[^\d]/g,''))||1; m.people=Math.max(1,n); lodgeAutoSel(m); syncSel(); markDirty(); recalcExpense(); };
+    pWrap.appendChild(people); pWrap.appendChild(warn);
+    members.forEach(mem=>{
+      const c=document.createElement('button'); c.className='lodge-sel'; c.textContent=mem.name||'（未命名）';
+      c.onclick=()=>{ const i=m.sel.indexOf(mem.id); if(i>=0) m.sel.splice(i,1); else m.sel.push(mem.id); syncSel(); markDirty(); recalcExpense(); };
+      chips.push([c,mem.id]); pWrap.appendChild(c);
+    });
+    syncSel();
     const avg=document.createElement('span');
     pair.append(pWrap,avg);
     card.appendChild(pair);
     lodgeBox.appendChild(card);
-    // in-place recompute for this hotel
-    expRecalc.push((rt)=>{ const feeHKD=toHKD(m.fee,m.cur,rt); hkd.textContent=fmtHKD(feeHKD);
-      const ppl=Math.max(1,m.people||1); const perPN=feeHKD/ppl/Math.max(1,nights);
+    // in-place recompute for this stay; returns MY share (for the grand total)
+    expRecalc.push((rt)=>{ const feeHKD=lodgeFeeHKD(m,rt); hkd.textContent=fmtHKD(feeHKD);
+      const ppl=Math.max(1,m.people||1); const share=feeHKD/ppl; const perPN=share/Math.max(1,nights);
       avg.innerHTML='每人每晚平均：<b>'+fmtHKD(perPN)+'</b>';
-      lodgeSumHKD+=feeHKD; return feeHKD; });
+      const known=m.sel.filter(id=>members.some(x=>x.id===id));
+      known.slice(0,ppl).forEach(id=>{ perMem[id]=(perMem[id]||0)+share; });
+      unassigned+=Math.max(0,ppl-Math.min(ppl,known.length))*share;
+      return known.slice(0,ppl).includes('me') ? share : 0; });
   });
   if(lodges.length){
     lodgeSubEl.className='exp-total'; lodgeSubEl.style.marginTop='10px'; lodgeSubEl.style.borderColor='var(--lav)';
     lodgeSubEl.style.boxShadow='0 4px 12px rgba(169,143,212,.2)';
     lodgeBox.appendChild(lodgeSubEl);
-    // subtotal recompute (runs after the per-hotel ones reset lodgeSumHKD)
-    expRecalc.unshift(()=>{ lodgeSumHKD=0; }); // reset at start of each recalc pass
-    expRecalc.push(()=>{ lodgeSubEl.innerHTML='<span class="et-lab" style="font-size:15px">住宿總計</span><span class="et-val" style="font-size:20px;color:var(--lav-d)">'+fmtHKD(lodgeSumHKD)+'</span>'; });
+    expRecalc.unshift(()=>{ perMem={}; unassigned=0; }); // reset at start of each recalc pass
+    expRecalc.push(()=>{
+      const box=document.createElement('div'); box.className='lodge-pp';
+      const t=document.createElement('div'); t.className='pp-title'; t.textContent='住宿人均（每人）'; box.appendChild(t);
+      members.forEach(mem=>{ const r=document.createElement('div'); r.className='pp-row'+(mem.id==='me'?' me':'');
+        const a=document.createElement('span'); a.textContent=mem.name||'（未命名）';
+        const b=document.createElement('b'); b.textContent=fmtHKD(perMem[mem.id]||0); r.append(a,b); box.appendChild(r); });
+      if(unassigned>0.005){ const r=document.createElement('div'); r.className='pp-row un';
+        r.innerHTML='<span>⚠️ 未指定成員嘅份數</span><span>'+fmtHKD(unassigned)+'</span>'; box.appendChild(r); }
+      lodgeSubEl.innerHTML=''; lodgeSubEl.appendChild(box); });
   }
 
   // ---------- OTHER ROWS ----------
@@ -2806,6 +2973,210 @@ function ensureDefaultExpenseRows(){
   defaults.forEach(d=>{ if(!has(d.name)) state.expense.rows.push(d); });
   state.expense._seeded=true;
 }
+/* ============ v6.7 members ============ */
+function renderMembers(){
+  const bar=document.getElementById('memBar'); if(!bar) return; bar.innerHTML='';
+  const members=expMembers();
+  members.forEach((mem,i)=>{
+    const c=document.createElement('span'); c.className='mem-chip'+(mem.id==='me'?' me':'');
+    const nm=document.createElement('span'); nm.textContent=mem.name||'（未命名）'; nm.title='撳一下改名';
+    nm.onclick=()=>{ const v=prompt('改名：',mem.name||''); if(v==null) return; const t=v.trim(); if(!t) return; mem.name=t; markDirty(); renderExpense(); };
+    c.appendChild(nm);
+    if(mem.id!=='me'){ const x=document.createElement('button'); x.className='mx'; x.textContent='✕'; x.title='刪除成員';
+      x.onclick=()=>{ if(!confirm('刪除成員「'+(mem.name||'')+'」？')) return;
+        members.splice(i,1);
+        lodgeSegmentsOf(state.days).forEach(s=>{ const L=state.days[s.start].lodge; if(!L) return;
+          L.sel=(L.sel||[]).filter(id=>id!==mem.id); lodgeAutoSel(L); });
+        markDirty(); renderExpense(); };
+      c.appendChild(x); }
+    bar.appendChild(c);
+  });
+  const add=document.createElement('span'); add.className='mem-add';
+  const inp2=document.createElement('input'); inp2.placeholder='成員名';
+  const btn=document.createElement('button'); btn.textContent='＋ 加成員';
+  const doAdd=()=>{ const t=inp2.value.trim(); if(!t) { inp2.focus(); return; }
+    members.push({id:uid(),name:t});
+    normalizeLodge();
+    lodgeSegmentsOf(state.days).forEach(s=>lodgeAutoSel(state.days[s.start].lodge));
+    markDirty(); renderExpense(); setTimeout(()=>{ const n=document.querySelector('#memBar .mem-add input'); if(n) n.focus(); },0); };
+  btn.onclick=doAdd; inp2.onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); doAdd(); } };
+  add.append(inp2,btn); bar.appendChild(add);
+}
+
+/* ============ v6.7 hotel rename: merge / split stays ============ */
+// called when the hotel input is committed (blur / Enter). oldName = value before editing started.
+function hotelCommit(di,oldName,newName){
+  const day=state.days[di]; if(!day) return;
+  if((oldName||'').trim()===(newName||'').trim()){ day.hotel=newName; return; }
+  day.hotel=oldName; normalizeLodge(); const before=lodgeSegmentsOf(state.days);
+  day.hotel=newName; const after=lodgeSegmentsOf(state.days);
+  // a stay whose day-range is unchanged keeps its data (covers "rename a single-night stay")
+  const sameRange=s=>before.some(b=>b.start===s.start&&b.end===s.end);
+  const items=[];
+  after.forEach(s=>{
+    if(sameRange(s)) return;
+    const over=before.filter(b=>b.start<=s.end&&b.end>=s.start);
+    const full=over.filter(b=>b.start>=s.start&&b.end<=s.end);
+    const partial=over.filter(b=>!(b.start>=s.start&&b.end<=s.end));
+    if(partial.length) items.push({seg:s,type:'split',src:[...partial,...full]});
+    else if(full.length>=2) items.push({seg:s,type:'merge',src:full});
+    // else: an empty day joined an existing stay / brand-new stay → keep data, no question
+  });
+  if(!items.length){ normalizeLodge(); markDirty();
+    if(after.length!==before.length||after.some((x,i)=>!before[i]||before[i].start!==x.start||before[i].end!==x.end)) renderMeals();
+    if(document.getElementById('view-expense').classList.contains('active')) renderExpense();
+    return; }
+  hmOpen(di,oldName,newName,before,items);
+}
+function finishHotel(){ normalizeLodge(); render(); renderMeals(); markDirty(); if(document.getElementById('view-expense').classList.contains('active')) renderExpense(); }
+function lodgeTxt(L,nights){ if(!L) return '未填';
+  const rate=state.expense.rate||0; const f=+L.fee||0;
+  return (f? (L.cur===CUR_HKD?fmtHKD(f):fmtForeign(f)+'（≈'+fmtHKD(lodgeFeeHKD(L,rate))+'）') : '未填費用')+' · '+(L.people||1)+' 人'; }
+let hmState=null;
+function hmOpen(di,oldName,newName,before,items){
+  const day=state.days[di];
+  hmState={di,oldName,newName,items};
+  const body=document.getElementById('hmBody'); body.innerHTML='';
+  document.getElementById('hmTitle').textContent='「'+(oldName||'（空白）')+'」→「'+(newName||'（空白）')+'」';
+  // reference: the old stays involved (as on the 消費 page right now)
+  const ref=document.createElement('div'); ref.className='hm-ref';
+  ref.innerHTML='<div style="font-weight:800;margin-bottom:4px">📋 而家消費頁嘅資料</div>';
+  const seen=new Set();
+  items.forEach(it=>it.src.forEach(s=>{ const k=s.start+':'+s.end; if(seen.has(k)) return; seen.add(k);
+    const r=document.createElement('div'); r.className='r';
+    const a=document.createElement('span'); a.textContent=s.hotel+'（'+stayLabel(s)+'，'+s.nights+' 晚）';
+    const b=document.createElement('b'); b.textContent=lodgeTxt(state.days[s.start].lodge,s.nights);
+    r.append(a,b); ref.appendChild(r); }));
+  body.appendChild(ref);
+  const note=document.createElement('p'); note.className='hm-note'; note.textContent='改名之後住宿會合併／拆開，請確認每段嘅住宿費：'; body.appendChild(note);
+  items.forEach((it,k)=>{
+    const s=it.seg;
+    const box=document.createElement('div'); box.className='hm-seg';
+    const t=document.createElement('div'); t.className='t'; t.textContent=s.hotel+'（'+stayLabel(s)+'，'+s.nights+' 晚）'; box.appendChild(t);
+    // default currency / people / members from the first source stay
+    const base=Object.assign(blankLodge(), JSON.parse(JSON.stringify(state.days[it.src[0].start].lodge||{})));
+    it.out={cur:base.cur,people:base.people,sel:base.sel.slice(),fee:'',mode:'input'};
+    const feeRow=document.createElement('div'); feeRow.className='fee';
+    const tog=document.createElement('span');
+    const fee=document.createElement('input'); fee.type='text'; fee.inputMode='decimal'; fee.className='exp-amt'; fee.placeholder='住宿費';
+    fee.oninput=()=>{ fee.value=fee.value.replace(/[^\d.]/g,''); it.out.fee=fee.value; };
+    const mkTog=()=>{ tog.innerHTML=''; tog.appendChild(curToggle(it.out.cur,v=>{ it.out.cur=v; mkTog(); })); };
+    mkTog();
+    if(it.type==='merge'){
+      // sum: same currency → add directly; mixed → convert to HK$
+      const Ls=it.src.map(b=>state.days[b.start].lodge||blankLodge());
+      const same=Ls.every(L=>L.cur===Ls[0].cur);
+      const rate=state.expense.rate||0;
+      const sum= same ? Ls.reduce((a,L)=>a+(+L.fee||0),0) : Ls.reduce((a,L)=>a+lodgeFeeHKD(L,rate),0);
+      const sumCur= same ? Ls[0].cur : CUR_HKD;
+      const sumTxt= sumCur===CUR_HKD?fmtHKD(sum):fmtForeign(sum);
+      const r1=document.createElement('label'); const c1=document.createElement('input'); c1.type='radio'; c1.name='hm'+k; c1.checked=true;
+      r1.append(c1,' 兩段相加：'+sumTxt);
+      const r2=document.createElement('label'); const c2=document.createElement('input'); c2.type='radio'; c2.name='hm'+k;
+      r2.append(c2,' 自己輸入');
+      const setMode=m=>{ it.out.mode=m; feeRow.style.display=m==='input'?'':'none'; };
+      it.out.sum=String(Math.round(sum*100)/100); it.out.sumCur=sumCur;
+      c1.onchange=()=>setMode('sum'); c2.onchange=()=>setMode('input');
+      box.append(r1,r2); setMode('sum');
+    } else {
+      const h=document.createElement('div'); h.className='hm-note'; h.style.margin='0 0 4px'; h.textContent='住宿拆開咗，請輸入呢段嘅費用：'; box.appendChild(h);
+    }
+    feeRow.append(tog,fee); box.appendChild(feeRow);
+    body.appendChild(box);
+  });
+  document.getElementById('hmBackdrop').style.display='flex';
+}
+document.getElementById('hmCancel').onclick=()=>{
+  if(!hmState) return; state.days[hmState.di].hotel=hmState.oldName; hmState=null;
+  document.getElementById('hmBackdrop').style.display='none'; render(); };
+document.getElementById('hmOk').onclick=()=>{
+  if(!hmState) return; const {di,newName,items}=hmState; hmState=null;
+  state.days[di].hotel=newName;
+  items.forEach(it=>{ const s=it.seg, o=it.out;
+    for(let k=s.start;k<=s.end;k++) delete state.days[k].lodge;
+    const L={cur:o.cur,fee:o.fee,people:Math.max(1,+o.people||1),sel:o.sel};
+    if(it.type==='merge' && o.mode==='sum'){ L.fee=o.sum; L.cur=o.sumCur; }
+    state.days[s.start].lodge=L; });
+  document.getElementById('hmBackdrop').style.display='none';
+  finishHotel();
+};
+
+/* ============ v6.7 copy a day / add a day by date ============ */
+function rowHasContent(r){ return ['time','place','note','detail','addr'].some(k=>String(r[k]||'').trim()) || (r.links&&r.links.length) || (r.extra&&String(r.extra).trim()); }
+function dayIsEmpty(d){ return !(d.hotel||'').trim() && !(d.rows||[]).some(rowHasContent); }
+function tripHasDates(){ return state.days.length>0 && state.days.every(d=>d.date); }
+// make sure a day exists for `iso`; fills gaps with blank days. returns its index.
+function ensureDateSlot(iso){
+  const days=state.days;
+  let i=days.findIndex(d=>d.date===iso); if(i>=0) return i;
+  const first=days[0].date, last=days[days.length-1].date;
+  if(isoCmp(iso,first)<0){ const add=[]; for(let x=iso; isoCmp(x,first)<0; x=addDays(x,1)){ const d=blankDay(); d.date=x; add.push(d); }
+    days.unshift(...add); return 0; }
+  if(isoCmp(iso,last)>0){ for(let x=addDays(last,1); isoCmp(x,iso)<=0; x=addDays(x,1)){ const d=blankDay(); d.date=x; days.push(d); }
+    return days.length-1; }
+  // inside the range but missing (gap): insert in date order
+  let p=days.findIndex(d=>isoCmp(d.date,iso)>0); const d=blankDay(); d.date=iso; days.splice(p,0,d); return p;
+}
+let dpk={y:0,m:0,onPick:null,src:null};
+function dpkOpen(title,note,src,onPick){
+  dpk.onPick=onPick; dpk.src=src;
+  const base=src||(state.days.find(d=>d.date)||{}).date||todayISO(); const p=isoToParts(base); dpk.y=p.y; dpk.m=p.m;
+  document.getElementById('dpkTitle').textContent=title; document.getElementById('dpkNote').textContent=note||'';
+  dpkRender(); document.getElementById('dpkBackdrop').style.display='flex';
+}
+function dpkClose(){ document.getElementById('dpkBackdrop').style.display='none'; dpk.onPick=null; }
+function dpkRender(){
+  const MONTHS=['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
+  document.getElementById('dpkMonth').textContent=dpk.y+'年 '+MONTHS[dpk.m];
+  const grid=document.getElementById('dpkGrid'); grid.innerHTML='';
+  const first=new Date(dpk.y,dpk.m,1).getDay(), dim=new Date(dpk.y,dpk.m+1,0).getDate();
+  const tripDates=new Set(state.days.map(d=>d.date).filter(Boolean)); const today=todayISO();
+  for(let i=0;i<first;i++){ const e=document.createElement('div'); e.className='nt-day empty'; grid.appendChild(e); }
+  for(let d=1;d<=dim;d++){ const iso=isoOf(dpk.y,dpk.m,d);
+    const b=document.createElement('button'); b.className='nt-day'; b.textContent=d;
+    if(iso===today) b.classList.add('today');
+    if(tripDates.has(iso)) b.classList.add('trip');
+    if(iso===dpk.src) b.classList.add('src');
+    b.onclick=()=>{ const f=dpk.onPick; dpkClose(); if(f) f(iso); };
+    grid.appendChild(b); }
+}
+document.getElementById('dpkPrev').onclick=()=>{ dpk.m--; if(dpk.m<0){dpk.m=11;dpk.y--;} dpkRender(); };
+document.getElementById('dpkNext').onclick=()=>{ dpk.m++; if(dpk.m>11){dpk.m=0;dpk.y++;} dpkRender(); };
+document.getElementById('dpkClose').onclick=dpkClose;
+document.getElementById('dpkBackdrop').addEventListener('click',e=>{ if(e.target.id==='dpkBackdrop') dpkClose(); });
+
+function afterDayChange(flashIdx){ swapFrom=null; normalizeLodge(); if(flashIdx!=null) swapFlash=[flashIdx]; render(); renderMeals(); markDirty();
+  if(flashIdx!=null) setTimeout(()=>gotoDay(flashIdx),60); }
+function copyDay(di){
+  const src=state.days[di]; if(!src) return;
+  const clone=()=>({hotel:src.hotel, rows:JSON.parse(JSON.stringify(src.rows))});
+  if(!src.date || !tripHasDates()){ // no dates → just put the copy right after
+    const nd=blankDay(); Object.assign(nd,clone()); state.days.splice(di+1,0,nd); afterDayChange(di+1); return; }
+  dpkOpen('複製 '+fmtDate(src.date)+' 到…','紫色 = 行程入面已有嘅日子。揀範圍外嘅日子會自動補空白日。',src.date,iso=>{
+    if(iso===src.date) return;
+    const exists=state.days.find(d=>d.date===iso);
+    if(exists && !dayIsEmpty(exists) && !confirm(fmtDate(iso)+' 已經有資料，確定要用 '+fmtDate(src.date)+' 取代？')) return;
+    const i=ensureDateSlot(iso); const t=state.days[i];
+    const c=clone(); t.hotel=c.hotel; t.rows=c.rows; delete t.lodge;
+    afterDayChange(i);
+  });
+}
+function addDayNext(){ const nd=blankDay(); const last=state.days[state.days.length-1]; if(last&&last.date) nd.date=addDays(last.date,1); state.days.push(nd); afterDayChange(state.days.length-1); }
+document.getElementById('btnAddDay').onclick=()=>{
+  if(!tripHasDates()){ addDayNext(); return; }
+  const last=state.days[state.days.length-1];
+  document.getElementById('adNext').textContent='下一天（'+fmtDate(addDays(last.date,1))+'）';
+  document.getElementById('adBackdrop').style.display='flex';
+};
+const adClose=()=>{ document.getElementById('adBackdrop').style.display='none'; };
+document.getElementById('adClose').onclick=adClose;
+document.getElementById('adBackdrop').addEventListener('click',e=>{ if(e.target.id==='adBackdrop') adClose(); });
+document.getElementById('adNext').onclick=()=>{ adClose(); addDayNext(); };
+document.getElementById('adPick').onclick=()=>{ adClose();
+  dpkOpen('新增邊一日？','紫色 = 已有嘅日子。揀範圍外嘅日子會自動補中間嘅空白日。',null,iso=>{
+    if(state.days.some(d=>d.date===iso)){ alert(fmtDate(iso)+' 已經喺行程入面。'); return; }
+    const i=ensureDateSlot(iso); afterDayChange(i); }); };
+
 document.getElementById('fxRate').oninput=e=>{ state.expense.rate=parseFloat(String(e.target.value).replace(/[^\d.]/g,''))||0; markDirty(); recalcExpense();
   const sym=foreignSym(); document.getElementById('rateHint').textContent = state.expense.rate ? ('（例：'+sym+'1000 ≈ '+fmtHKD(1000*state.expense.rate)+'）') : '請先輸入匯率'; };
 document.getElementById('fxSym').onchange=e=>{ state.expense.sym=(e.target.value||'').trim()||'¥'; markDirty(); renderExpense(); };
@@ -2913,7 +3284,6 @@ function openDayPop(){
 }
 
 /* ============ add buttons ============ */
-document.getElementById('btnAddDay').onclick=()=>{ const nd=blankDay(); const last=state.days[state.days.length-1]; if(last&&last.date) nd.date=addDays(last.date,1); state.days.push(nd); render(); renderMeals(); markDirty(); };
 document.getElementById('btnAddBuy').onclick=()=>{ state.buy.push({text:'',sub:'',imgs:[],done:false}); renderList(state.buy,'buyList',true); markDirty(); };
 document.getElementById('btnAddTodo').onclick=()=>{ state.todo.push({text:'',sub:'',imgs:[],done:false}); renderList(state.todo,'todoList',true); markDirty(); };
 document.getElementById('tripNameEdit').oninput=e=>{ state.name=e.target.value; markDirty(); };
