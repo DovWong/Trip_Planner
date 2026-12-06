@@ -1067,6 +1067,24 @@
   .tdrag-ghost{position:fixed;z-index:10040;pointer-events:none;opacity:.92;margin:0;
     box-shadow:0 14px 34px rgba(120,90,150,.38);transform-origin:50% 50%;transition:none}
   .gcell.tlong img{transform:scale(1.08);transition:transform .15s}
+
+  /* v6.8 library order + save sheet */
+  .lib-sep{grid-column:1/-1;font-family:var(--f-display);color:var(--ink-soft);font-size:13.5px;font-weight:700;
+    display:flex;align-items:center;gap:10px;margin:6px 2px -4px}
+  .lib-sep::after{content:'';flex:1;border-top:2px dashed var(--line)}
+  .card.st-done{opacity:.62}
+  .card.st-done:hover{opacity:1}
+  .ctag{align-self:flex-start;font-size:11.5px;font-weight:800;border-radius:999px;padding:2px 10px;margin-bottom:6px;
+    background:#efe6f6;color:var(--lav-d)}
+  .card.st-ongoing{box-shadow:0 0 0 3px var(--mint),0 8px 20px rgba(107,191,158,.22)}
+  .card.st-ongoing .ctag{background:var(--mint-d);color:#fff}
+  .card.st-upcoming .ctag{background:var(--accent-soft);color:var(--accent)}
+  .iv-save{right:64px}
+  .save-back{position:fixed;inset:0;z-index:10070;background:rgba(107,91,142,.4);display:flex;align-items:center;justify-content:center;padding:20px}
+  .save-box{background:#fff;border-radius:20px;padding:18px;max-width:420px;width:100%;max-height:86vh;overflow:auto;
+    display:flex;flex-direction:column;gap:10px;align-items:stretch;text-align:center;box-shadow:0 18px 48px rgba(120,90,150,.4)}
+  .save-box p{margin:0;font-weight:700;color:var(--ink)}
+  .save-box img{width:100%;border-radius:10px;border:1px solid var(--line-soft);-webkit-touch-callout:default}
 </style>
 </head>
 <body>
@@ -1084,7 +1102,7 @@
 <div class="wrap">
   <header>
     <h1>行程<span class="en">TRIP PLANNER</span></h1>
-    <span class="ver" id="verBadge">v6.7</span>
+    <span class="ver" id="verBadge">v6.8</span>
   </header>
 
   <!-- ===== LIBRARY (overview) ===== -->
@@ -1315,6 +1333,7 @@
   <button class="iv-nav iv-next" id="ivNext" title="下一張">›</button>
   <div class="iv-count" id="ivCount"></div>
   <button class="iv-close" id="ivClose" title="關閉（Esc）" aria-label="關閉">✕</button>
+  <button class="iv-close iv-save" id="ivSave" title="儲存呢張圖" aria-label="儲存圖片"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14"/></svg></button>
   <div class="iv-zoom"><button id="ivZoomOut" title="縮細（－）">－</button><button id="ivZoomPct" title="還原大小（0）">100%</button><button id="ivZoomIn" title="放大（＋）">＋</button></div>
   <div class="iv-hint" id="ivHint">雙指放大縮小 · 撳兩下放大</div>
 </div>
@@ -1399,7 +1418,7 @@
 
 <script>
 /* ============ version ============ */
-const APP_VERSION = "6.7";
+const APP_VERSION = "6.8";
 const STORE_KEY = "tripPlannerTrips";
 document.getElementById('verBadge').textContent = 'v'+APP_VERSION;
 
@@ -2310,6 +2329,17 @@ function tutBuyMenu(anchor,list,cb){
 document.getElementById('ivPrev').onclick=e=>{ e.stopPropagation(); ivIdx--; showIv(); };
 document.getElementById('ivNext').onclick=e=>{ e.stopPropagation(); ivIdx++; showIv(); };
 document.getElementById('ivClose').onclick=e=>{ e.stopPropagation(); closeIv(); };
+document.getElementById('ivSave').onclick=async e=>{
+  e.stopPropagation();
+  const src=ivImgs[ivIdx]; let blob=null;
+  try{
+    if(isImgRef(src)){ const rec=await imgRecord(src.slice(IMG_PREFIX.length)); if(rec) blob=recBlob(rec); }
+    else if(/^data:/.test(src)) blob=dataURLToBlob(src);
+  }catch(_){}
+  if(!blob){ alert('呢張圖未下載到呢部機，有網時再試。'); return; }
+  const ext=/png/.test(blob.type)?'png':/gif/.test(blob.type)?'gif':/webp/.test(blob.type)?'webp':'jpg';
+  saveFiles([{blob,name:safeName(state&&state.name)+'-'+(ivIdx+1)+'.'+ext}]);
+};
 document.addEventListener('keydown',e=>{
   if(!document.getElementById('imgView').classList.contains('open')) return;
   if(e.key==='ArrowLeft'){ ivIdx--; showIv(); }
@@ -3297,14 +3327,43 @@ const libEl=document.getElementById('library');
 const edEl=document.getElementById('editor');
 
 function tripMeta(t){
-  const d=t.data||{}; const days=(d.days||[]).length;
+  const d=t.data||{}; const days=(d.days||[]).length, r=tripRange(t);
+  if(r.start) return (r.start===r.end?fmtDate(r.start):fmtDate(r.start)+' – '+fmtDate(r.end))+' · '+days+' 天';
   return days+' 天'+(t.updated?' · '+new Date(t.updated).toLocaleDateString():'');
 }
+/* v6.8: trip dates & status — ongoing / upcoming / no dates / done */
+function tripRange(t){
+  const ds=((t.data&&t.data.days)||[]).map(x=>x&&x.date).filter(Boolean).sort();
+  return {start:ds[0]||'', end:ds[ds.length-1]||''};
+}
+function tripStatus(t){
+  const r=tripRange(t), today=todayISO();
+  if(!r.start) return 'nodate';
+  if(today<r.start) return 'upcoming';
+  if(today>r.end) return 'done';
+  return 'ongoing';
+}
+function sortTrips(trips){
+  const rank={ongoing:0,upcoming:1,nodate:2,done:3};
+  return trips.slice().sort((a,b)=>{
+    const sa=tripStatus(a), sb=tripStatus(b); if(rank[sa]!==rank[sb]) return rank[sa]-rank[sb];
+    const ra=tripRange(a), rb=tripRange(b);
+    if(sa==='done') return rb.end<ra.end?-1:rb.end>ra.end?1:0;                  // most recently finished first
+    if(sa==='nodate') return (b.updated||0)-(a.updated||0);
+    return ra.start<rb.start?-1:ra.start>rb.start?1:0;                          // soonest first
+  });
+}
+function daysUntil(iso){ const p=isoToParts(iso), a=new Date(p.y,p.m,p.d), n=new Date(); n.setHours(0,0,0,0); return Math.round((a-n)/86400000); }
+function ongoingTripId(){ const t=sortTrips(loadTrips()).find(x=>tripStatus(x)==='ongoing'); return t?t.id:null; }
+
 function renderLibrary(){
-  const trips=loadTrips();
+  const trips=sortTrips(loadTrips());
   const grid=document.getElementById('libGrid'); grid.innerHTML='';
+  let doneHead=false;
   trips.forEach(t=>{
-    const c=document.createElement('div'); c.className='card';
+    const stt=tripStatus(t);
+    if(stt==='done' && !doneHead){ doneHead=true; const h=document.createElement('div'); h.className='lib-sep'; h.textContent='已完成'; grid.appendChild(h); }
+    const c=document.createElement('div'); c.className='card st-'+stt;
     c.onclick=()=>openTrip(t.id);
     const nm=document.createElement('div'); nm.className='cname'; nm.textContent=(t.data&&t.data.name)||'未命名行程';
     const meta=document.createElement('div'); meta.className='cmeta'; meta.textContent=tripMeta(t);
@@ -3316,13 +3375,18 @@ function renderLibrary(){
     const del=document.createElement('button'); del.className='del'; del.innerHTML='🗑'; del.title='刪除';
     del.onclick=e=>{e.stopPropagation();if(confirm('刪除「'+((t.data&&t.data.name)||'未命名行程')+'」？此動作無法復原。')){saveTrips(loadTrips().filter(x=>x.id!==t.id));cloudMarkDeleted(t.id);renderLibrary();}};
     acts.append(edit,dup,del);
-    c.append(acts,nm,meta);
+    const r=tripRange(t);
+    const tag=document.createElement('div'); tag.className='ctag';
+    if(stt==='ongoing') tag.textContent='旅行中 · 第 '+(1-daysUntil(r.start))+' 日';
+    else if(stt==='upcoming'){ const k=daysUntil(r.start); tag.textContent= k===1?'聽日出發':(k+' 日後出發'); }
+    else if(stt==='done') tag.textContent='已完成';
+    c.append(acts); if(tag.textContent) c.append(tag); c.append(nm,meta);
     grid.appendChild(c);
   });
   const add=document.createElement('div'); add.className='card add';
   add.innerHTML='<div class="plus">＋</div>新增行程';
   add.onclick=()=>newTrip();
-  grid.appendChild(add);
+  const sep=grid.querySelector('.lib-sep'); if(sep) grid.insertBefore(add,sep); else grid.appendChild(add);   // ＋ stays above finished trips
   renderLibData();
 }
 
@@ -3366,8 +3430,7 @@ async function backupAll(){
   const data={app:'trip-planner',ver:APP_VERSION,at:Date.now(),trips,sharedCarry:loadSharedCarry()};
   const blob=new Blob([JSON.stringify(data)],{type:'application/json'});
   const d=new Date(), stamp=d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');
-  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='行程備份-'+stamp+'.json';
-  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  await saveFiles([{blob,name:'行程備份-'+stamp+'.json'}],'行程備份');
   try{ localStorage.setItem(BACKUP_KEY,String(Date.now())); }catch(e){}
   renderLibData();
 }
@@ -3637,27 +3700,78 @@ function renderDayCanvas(day, di, opts){
   return cv;
 }
 
-// PNG export: all days stacked into one tall image (keeps existing behavior/button)
-function exportImage(){
-  const W=920, DPR=2, pad=28, gap=14;
-  const canvases=state.days.map((d,i)=>renderDayCanvas(d,i,{W,DPR,withTitle:false}));
-  // title strip height
-  const titleH=70;
-  let totalH=titleH; canvases.forEach(c=>totalH+=c.height/DPR+gap);
-  const cv=document.createElement('canvas'); cv.width=W*DPR; cv.height=Math.round(totalH*DPR);
-  const ctx=cv.getContext('2d'); ctx.scale(DPR,DPR);
-  ctx.fillStyle=EXP_COL.paper; ctx.fillRect(0,0,W,totalH);
-  ctx.textBaseline='top';
-  ctx.fillStyle=EXP_COL.ink; expSetF(ctx,EXP_FS.h1,true);
-  ctx.fillText(state.name||'旅行行程', pad, 22);
-  ctx.fillStyle=EXP_COL.soft; expSetF(ctx,EXP_FS.small,false);
-  const d0=state.days[0]&&state.days[0].date, dN=state.days[state.days.length-1]&&state.days[state.days.length-1].date;
-  ctx.fillText(((d0?fmtDate(d0):'')+(dN&&dN!==d0?' – '+fmtDate(dN):'')+'　共 '+state.days.length+' 天').trim(), pad, 22+EXP_FS.h1+6);
-  let y=titleH;
-  canvases.forEach(c=>{ ctx.drawImage(c,0,0,c.width,c.height,0,y,W,c.height/DPR); y+=c.height/DPR+gap; });
-  const url=cv.toDataURL('image/png');
-  const a=document.createElement('a'); a.href=url; a.download=(state.name||'行程').replace(/[\/\\:*?"<>|]/g,'_')+'.png'; a.click();
+/* ===== v6.8 saving files on iPhone =====
+   The home-screen app can't do normal downloads (a link with "download" just flashes and nothing is saved).
+   On phones we open the share sheet instead → 「儲存影像」goes to Photos, 「儲存到檔案」for PDF / JSON / HTML.
+   If iOS refuses because the tap was too long ago (files still being prepared), we show a button to tap again. */
+function safeName(n){ return String(n||'行程').replace(/[\/\\:*?"<>|]/g,'_'); }
+function downloadBlob(blob,name){
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),8000);
 }
+function canShareFiles(files){ try{ return !!(navigator.share && navigator.canShare && navigator.canShare({files})); }catch(e){ return false; } }
+async function saveFiles(list,title){            // list: [{blob,name}]
+  const files=list.map(x=>new File([x.blob],x.name,{type:x.blob.type||'application/octet-stream'}));
+  const phone=isTouchUI() || isIOSDevice();
+  if(phone && canShareFiles(files)){
+    try{ await navigator.share({files,title:title||files[0].name}); return; }
+    catch(e){
+      if(e && e.name==='AbortError') return;                       // closed the share sheet
+      if(e && e.name==='NotAllowedError'){ saveFilesPrompt(files,title); return; }
+    }
+  }
+  if(phone && files.every(f=>/^image\//.test(f.type))){ showSaveImages(files); return; }   // no share sheet: long-press to save
+  list.forEach((x,i)=>setTimeout(()=>downloadBlob(x.blob,x.name),i*350));
+}
+function saveFilesPrompt(files,title){
+  const back=document.createElement('div'); back.className='save-back';
+  back.innerHTML='<div class="save-box"><p>✓ 準備好 '+(files.length>1?files.length+' 個檔案':'檔案')+'</p><button class="ln-btn">儲存／分享</button><button class="ln-btn ghost">取消</button></div>';
+  const [go,cancel]=back.querySelectorAll('button');
+  go.onclick=async()=>{ back.remove(); try{ await navigator.share({files,title:title||files[0].name}); }
+    catch(e){ if(e&&e.name!=='AbortError' && files.every(f=>/^image\//.test(f.type))) showSaveImages(files); } };
+  cancel.onclick=()=>back.remove();
+  document.body.appendChild(back);
+}
+function showSaveImages(files){
+  const back=document.createElement('div'); back.className='save-back save-imgs';
+  const box=document.createElement('div'); box.className='save-box';
+  box.innerHTML='<p>長按圖片 →「加入照片」／「儲存影像」</p>';
+  files.forEach(f=>{ const im=document.createElement('img'); im.src=URL.createObjectURL(f); box.appendChild(im); });
+  const close=document.createElement('button'); close.className='ln-btn'; close.textContent='完成'; close.onclick=()=>back.remove();
+  box.appendChild(close); back.appendChild(box); document.body.appendChild(back);
+}
+
+// PNG export: days stacked into a tall image. iPhone canvases max out around 16 million pixels
+// (bigger ones come out blank), so a long trip is split into several pictures, each under the limit.
+function exportImage(){
+  if(!state.days.length) return;
+  const W=920, DAYDPR=2, pad=28, gap=14, titleH=70, MAXPX=15500000;
+  const canvases=state.days.map((d,i)=>renderDayCanvas(d,i,{W,dpr:DAYDPR,withTitle:false}));
+  const hOf=c=>c.height/DAYDPR;
+  const maxH=MAXPX/(W*2*2);                                  // tallest part that still fits at 2× sharpness
+  const parts=[]; let cur=[], curH=titleH;
+  canvases.forEach(c=>{ const h=hOf(c)+gap; if(cur.length && curH+h>maxH){ parts.push(cur); cur=[]; curH=titleH; } cur.push(c); curH+=h; });
+  if(cur.length) parts.push(cur);
+  const d0=state.days[0]&&state.days[0].date, dN=state.days[state.days.length-1]&&state.days[state.days.length-1].date;
+  const sub=((d0?fmtDate(d0):'')+(dN&&dN!==d0?' – '+fmtDate(dN):'')+'　共 '+state.days.length+' 天').trim();
+  const out=parts.map((grp,pi)=>{
+    let totalH=titleH; grp.forEach(c=>totalH+=hOf(c)+gap);
+    const DPR=Math.max(0.5,Math.min(2,Math.sqrt(MAXPX/(W*totalH))));   // one very long day: a bit less sharp, never blank
+    const cv=document.createElement('canvas'); cv.width=Math.round(W*DPR); cv.height=Math.round(totalH*DPR);
+    const ctx=cv.getContext('2d'); ctx.scale(DPR,DPR);
+    ctx.fillStyle=EXP_COL.paper; ctx.fillRect(0,0,W,totalH);
+    ctx.textBaseline='top';
+    ctx.fillStyle=EXP_COL.ink; expSetF(ctx,EXP_FS.h1,true);
+    ctx.fillText((state.name||'旅行行程')+(parts.length>1?'（'+(pi+1)+'/'+parts.length+'）':''), pad, 22);
+    ctx.fillStyle=EXP_COL.soft; expSetF(ctx,EXP_FS.small,false);
+    ctx.fillText(sub, pad, 22+EXP_FS.h1+6);
+    let y=titleH;
+    grp.forEach(c=>{ ctx.drawImage(c,0,0,c.width,c.height,0,y,W,hOf(c)); y+=hOf(c)+gap; });
+    return {blob:dataURLToBlob(cv.toDataURL('image/png')), name:safeName(state.name)+(parts.length>1?'-'+(pi+1):'')+'.png'};
+  });
+  saveFiles(out,state.name||'行程');
+}
+
 
 /* ---- PDF export: one day per page, zero-dependency image PDF ---- */
 document.getElementById('btnExportPdf').onclick=()=>exportPDF();
@@ -3674,9 +3788,7 @@ function exportPDF(){
   });
   const pdf=buildImagePDF(images);
   const blob=new Blob([pdf],{type:'application/pdf'});
-  const url=URL.createObjectURL(blob);
-  const a=document.createElement('a'); a.href=url; a.download=(state.name||'行程').replace(/[\/\\:*?"<>|]/g,'_')+'.pdf'; a.click();
-  setTimeout(()=>URL.revokeObjectURL(url),4000);
+  saveFiles([{blob,name:safeName(state.name)+'.pdf'}],state.name||'行程');
 }
 // Minimal image-only PDF writer (JPEG/DCTDecode pages). No fonts embedded → app stays tiny.
 function buildImagePDF(images){
@@ -3728,9 +3840,7 @@ document.getElementById('btnExport').onclick=async()=>{
     .replace(/<script id="saved-data"[\s\S]*?<\/script>/,'')
     .replace('</body>',`<script id="saved-data" type="application/json">${data.replace(/</g,'\\u003c')}</`+`script></body>`);
   const blob=new Blob(['<!DOCTYPE html>\n'+html],{type:'text/html'});
-  const a=document.createElement('a');
-  const nm=(state.name||'行程').replace(/[\/\\:*?"<>|]/g,'_');
-  a.href=URL.createObjectURL(blob); a.download=nm+'.html'; a.click();
+  saveFiles([{blob,name:safeName(state.name)+'.html'}],state.name||'行程');
 };
 function doImport(file){
   const rd=new FileReader();
@@ -4339,7 +4449,14 @@ setInterval(()=>{ if(sbUser() && document.visibilityState==='visible' && !syncBu
   }
   showLibrary();
   maybeShowTutorial();
-  tidyImages().then(()=>{ if(sbUser()) cloudSync(); });
+  // v6.8: if today falls inside a trip, open it straight away (once, at launch; not after you've started tapping)
+  let autoTry=true; document.addEventListener('pointerdown',()=>{ autoTry=false; },{once:true,capture:true});
+  const autoOpen=()=>{ if(!autoTry) return;
+    let tut=false; try{ tut=tutRunning; }catch(e){}
+    const id=ongoingTripId(); if(!id || tut || libEl.style.display==='none') return;
+    autoTry=false; openTrip(id); };
+  autoOpen();
+  tidyImages().then(()=>{ if(sbUser()) return cloudSync(); }).then(()=>autoOpen());   // a trip that only arrives from the cloud
 })();
 /* v6.0: offline + install (only when served from a real site, not a local file) */
 (function initPWA(){
